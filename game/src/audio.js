@@ -1,54 +1,75 @@
-// Tiny WebAudio synth: sword clangs, bow twangs, fire, healing chimes
-// and a low war-drum under the enemy phase. Everything is generated.
+// All sound is synthesized with WebAudio — no files, no network.
+// The context is created lazily on the first user gesture (browser policy).
+
 let ctx = null;
 let muted = false;
 
-export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
-  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; }
+function ensure() {
+  if (muted) return null;
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
 }
 
-export function toggleMute() { muted = !muted; return muted; }
+export function toggleMute() {
+  muted = !muted;
+  return muted;
+}
 export const isMuted = () => muted;
 
-function tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null, delay = 0) {
-  if (!ctx || muted) return;
-  const t0 = ctx.currentTime + delay;
-  const osc = ctx.createOscillator(), gain = ctx.createGain();
+function tone(freq, dur, { type = 'sine', gain = 0.16, slide = 0, delay = 0 } = {}) {
+  const ac = ensure();
+  if (!ac) return;
+  const t0 = ac.currentTime + delay;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t0);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
-  gain.gain.setValueAtTime(vol, t0);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(t0); osc.stop(t0 + dur + 0.02);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
 }
 
-function noise(dur, vol = 0.1, freq = 1200, delay = 0) {
-  if (!ctx || muted) return;
-  const t0 = ctx.currentTime + delay;
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+function noise(dur, { gain = 0.14, freq = 1200, delay = 0 } = {}) {
+  const ac = ensure();
+  if (!ac) return;
+  const t0 = ac.currentTime + delay;
+  const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = freq;
-  const gain = ctx.createGain(); gain.gain.value = vol;
-  src.connect(filter).connect(gain).connect(ctx.destination);
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  src.connect(filter).connect(g).connect(ac.destination);
   src.start(t0);
 }
 
+const arp = (notes, step, opts) => notes.forEach((n, i) => tone(n, 0.32, { ...opts, delay: i * step }));
+
 export const sfx = {
-  select: () => tone(660, 0.07, 'triangle', 0.06),
-  move: () => noise(0.12, 0.04, 500),
-  sword: () => { noise(0.16, 0.14, 2600); tone(190, 0.14, 'square', 0.05, 90); },
-  bow: () => { tone(900, 0.18, 'sawtooth', 0.05, 300); noise(0.1, 0.05, 1800); },
-  fire: () => { noise(0.5, 0.16, 700); tone(140, 0.45, 'sawtooth', 0.07, 60); },
-  heal: () => { tone(523, 0.25, 'sine', 0.08); tone(784, 0.35, 'sine', 0.08, null, 0.12); },
-  miss: () => noise(0.14, 0.06, 3200),
-  death: () => tone(220, 0.4, 'triangle', 0.1, 55),
-  drum: () => { tone(72, 0.3, 'sine', 0.22, 48); tone(72, 0.3, 'sine', 0.18, 48, 0.28); },
-  horn: () => { tone(392, 0.35, 'sawtooth', 0.06); tone(523, 0.5, 'sawtooth', 0.06, null, 0.18); },
-  victory: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.4, 'triangle', 0.1, null, i * 0.16)),
-  defeat: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.45, 'triangle', 0.1, null, i * 0.2)),
+  select: () => tone(660, 0.08, { type: 'triangle', gain: 0.08 }),
+  move: () => noise(0.12, { gain: 0.05, freq: 500 }),
+  sword: () => { noise(0.16, { gain: 0.18, freq: 2600 }); tone(220, 0.14, { type: 'square', gain: 0.06, slide: -120 }); },
+  bow: () => { tone(900, 0.18, { type: 'sawtooth', gain: 0.05, slide: -550 }); noise(0.1, { gain: 0.08, freq: 3200 }); },
+  fire: () => { noise(0.55, { gain: 0.24, freq: 700 }); tone(90, 0.5, { type: 'sine', gain: 0.22, slide: -40 }); },
+  heal: () => arp([523, 659, 784], 0.09, { type: 'sine', gain: 0.1 }),
+  miss: () => tone(300, 0.16, { type: 'sine', gain: 0.07, slide: 240 }),
+  death: () => tone(160, 0.45, { type: 'triangle', gain: 0.16, slide: -110 }),
+  drum: () => { tone(72, 0.3, { type: 'sine', gain: 0.3 }); tone(72, 0.3, { type: 'sine', gain: 0.3, delay: 0.22 }); },
+  horn: () => arp([392, 523], 0.14, { type: 'triangle', gain: 0.14 }),
+  victory: () => arp([523, 659, 784, 1047], 0.15, { type: 'triangle', gain: 0.15 }),
+  defeat: () => arp([392, 330, 262, 196], 0.2, { type: 'triangle', gain: 0.14 }),
 };

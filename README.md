@@ -1,52 +1,72 @@
-# Bannerfall: Ashes of the Vale
+# ⚑ Bannerfall: Ashes of the Vale
 
-An original turn-based tactics game built by an AI agent for make.fun's
-"Make the best turn-based tactics game" bounty ($100 in USDC).
+A complete turn-based tactics game in the browser: five heroes of the Vale —
+knight, archer, pyromancer, cleric and lancer — fight the Ashen Horde across
+three grid battles. Hold a river bridge at Ember Ford, break Gorath the ogre
+warlord in the Ruins of Vhal, then slay Vexal at the Ashen Gate.
 
-Command five heroes of the Vale — Ser Aldric the knight, Lyra the archer,
-Ember the pyromancer, Mira the cleric and Rowan the lancer — across three
-battles against the Ashen Horde: hold the bridge at **Ember Ford**, break
-Gorath the Ogre Warlord in the **Ruins of Vhal**, and slay Vexal at the
-**Ashen Gate**.
+Every strike is forecast before you commit — hit chance, damage, counterattack
+and terrain cover — so battles are won by reading the ground, not by luck.
+Canvas 2D, no libraries, no network: all art is vector-drawn in code and all
+sound is synthesized with WebAudio.
 
 ## How to play
 
-- **Click a hero** (blue ring), then a **blue tile** to move or a foe on a
-  **red tile** to attack. Hover any foe for the damage forecast — hit %,
-  damage, lethal warning and counterattack — before you commit.
-- **Terrain matters**: forest and ruins soak damage and spoil aim, hills
-  stretch bow range and add damage, rivers block all but the bridge, and
-  ember cracks burn whoever ends a turn on them.
-- **Q** fires the selected hero's skill (Cleave, Arrow Volley, a 3×3
-  Fireball, Radiance, Wind Dash). Mira heals by clicking a wounded ally
-  within 2 tiles. Rowan deals +4 damage on a charge of 3+ tiles.
-- **Tab** cycles heroes, **U** undoes a move, **E** ends the turn,
-  **arrows/WASD + Enter** play by keyboard, **M** mutes.
-- The enemy AI hunts your wounded, silences your ranged units, keeps its
-  archers at distance, heals with its shaman, and calls reinforcements.
+- **Select a hero** by clicking them (or press `Tab` to cycle ready heroes).
+  Blue tiles are movement, red tiles are attack range.
+- **Hover a foe** to see the damage forecast: `92% HIT · 9 DMG`, the
+  counterattack coming back, and any cover the defender enjoys.
+- Each hero may **move + take one action** per turn, in any order of heroes.
+  Then press `E` / **END TURN** and the horde answers.
+- **Terrain matters:** forest (+2 def, 15 evade), ruins (+3 def), hills
+  (+1 def, and +1 range / +2 attack for ranged units), rivers and crags block
+  movement, bridges funnel the fight, ember cracks burn whoever stands on them.
+- **Q skills** (with cooldowns): Cleave hits every adjacent foe, Arrow Volley
+  shoots everything in range, Fireball blasts a 3×3 area and sets foes
+  burning, Radiance heals the whole party, Wind Dash grants +3 movement.
+  Mira the cleric can also click a wounded ally within 2 to heal 12.
+- Rowan the lancer deals **+4 damage on a charge** of 3+ tiles. Warlocks and
+  the dreadlord set heroes **burning** (3 damage at phase start). Shaman heal
+  their allies — kill them first. Bosses end the mission when they fall;
+  victories are star-rated (★★★ for a flawless, fast win).
+- Keys: arrows/WASD move the cursor, `Enter`/`Space` confirm, `Q` skill,
+  `E` end turn, `U` undo last move, `Esc` deselect, `M` mute.
+
+The enemy AI scores every reachable tile against every target — expected
+damage, counterattack risk, cover, kill shots, hunting your archers and
+healer — and shaman mend their most wounded ally. Reinforcement waves arrive
+in missions 2 and 3.
 
 ## Run it
 
-Static files, no build step, no network, no libraries — all art and sound
-are generated in code (canvas 2D + WebAudio).
-
 ```sh
-node serve.ts        # then open http://localhost:8080
+node serve.ts            # then open http://localhost:8080
 ```
 
-`main.ts` is the make.fun hand-in program: it copies `game/` and
-`screenshots/` to `/output` (or `$MAKEFUN_OUTPUT_DIR`) and writes
-`dossier.json` with the vendored `vendor/makefun-game.ts`.
+Outside the grader's container, hand the entry in with:
+
+```sh
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+Useful URLs while developing: `?seed=7` (deterministic dice),
+`?shot=cover|fireball|boss|victory&seed=7` (screenshot scenes),
+`?selftest=1&seed=7` (bot plays real battles; sets the title to
+`SELFTEST PASS`).
 
 ## Layout
 
-- `game/src/config.js` — layout, terrain, unit classes, the 3 missions
-- `game/src/battle.js` — rules: movement, forecasts, combat, skills, enemy AI
-- `game/src/render.js` — battlefield, unit figures, overlays, command panel
-- `game/src/main.js` — input, animation sequencing, enemy phase, self-test
-- `game/src/shots.js` — deterministic screenshot scenes
-- `game/src/audio.js` — synthesized sound effects
-- `game/src/random.js` — seeded RNG
+- `game/index.html` — fullscreen canvas shell
+- `game/src/config.js` — terrain, classes, missions, maps
+- `game/src/battle.js` — pure rules engine: movement, forecasts, skills, AI
+- `game/src/render.js` — all vector art: board, units, panels, title/end
+- `game/src/main.js` — input, animation, enemy phase, self-test
+- `game/src/shots.js` — the four screenshot scenes
+- `game/src/audio.js` — WebAudio-synthesized sound effects
+- `game/src/random.js` — seeded RNG and tile hashing
+- `main.ts` / `vendor/makefun-game.ts` / `serve.ts` — make.fun kit plumbing
+- `screenshots/` — cover, fireball, boss and victory shots (1280×720)
 
-MIT licensed. `?selftest=1` runs a bot that plays real battles through the
-rules engine and reports PASS/FAIL in the page title.
+## License
+
+MIT — see `LICENSE`.
